@@ -2,7 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PhoneFrame from '../components/PhoneFrame.astro';
 import StoreLinks from '../components/StoreLinks.astro';
-import Signup from '../components/Signup.astro';
+import { PLAY_STORE_URL } from '../config';
 
 import shotMap from '../assets/screens/screen-map.png';
 import shotPickDay from '../assets/screens/screen-pick-day.png';
@@ -74,13 +74,13 @@ const sports = ['Basketball', 'Soccer', 'Baseball', 'Tennis', 'Pickleball', 'Vol
 ---
 <BaseLayout
   title="Pick-Up — Find people to play sports with near you"
-  description="See where people are playing, join a game at a park near you, or get matched with players right now. No account needed. Free on iPhone, Android in testing."
+  description="See where people are playing, join a game at a park near you, or get matched with players right now. No account needed. Free on iPhone and Android."
 >
   <!-- ========== HERO ========== -->
   <section class="hero">
     <div class="container hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Free on iPhone &middot; Android in testing</p>
+        <p class="eyebrow">Free on iPhone &middot; Android</p>
         <h1>Find a game at the park down the street.</h1>
         <p class="lead">
           See where people are playing, join a game on the day and time that
@@ -180,27 +180,27 @@ const sports = ['Basketball', 'Soccer', 'Baseball', 'Tennis', 'Pickleball', 'Vol
   <section class="section" id="download">
     <div class="container narrow">
       <p class="eyebrow">Get Pick-Up</p>
-      <h2>Free on iPhone. Android is close.</h2>
+      <h2>Free on iPhone and Android.</h2>
       <p class="lead wide">
-        Download it from the App Store, or point your phone's camera at the
-        code below.
+        Download it from the App Store or Google Play, or point your phone's
+        camera at the code below.
       </p>
 
       <StoreLinks variant="centered" qr />
     </div>
   </section>
 
-  <!-- ========== ANDROID TEST ========== -->
+  <!-- ========== ANDROID ==========
+       Kept at #android so old test-invite links still land somewhere useful. -->
   <section class="section section--tint" id="android">
     <div class="container narrow">
       <p class="eyebrow">On Android?</p>
-      <h2>Get an invite to the test.</h2>
+      <h2>Pick-Up is on Google Play.</h2>
       <p class="lead wide">
-        Pick-Up for Android is in a closed test on Google Play. Leave your
-        email and we will send you an invite to join.
+        Free, no account needed. Download it and find a game near you.
       </p>
 
-      <Signup />
+      <a class="btn android-btn" href={PLAY_STORE_URL} rel="noopener">Get it on Google Play</a>
     </div>
   </section>
 </BaseLayout>
@@ -259,6 +259,7 @@ const sports = ['Basketball', 'Soccer', 'Baseball', 'Tennis', 'Pickleball', 'Vol
   .narrow h2 { margin-bottom: var(--space-sm); }
   .narrow .eyebrow { margin-bottom: var(--space-xs); }
   .lead.wide { max-width: 62ch; margin-inline: auto; }
+  .android-btn { margin-top: var(--space-md); }
 
   /* ================= HOW IT WORKS ================= */
   .how-head {
