@@ -1,0 +1,166 @@
+---
+// Confirm page for the Mute / Ban / Dismiss buttons in report emails.
+//
+// Opening this page changes nothing. It only asks the `moderate` edge
+// function what the link will do; the action happens when you tap Confirm.
+// That matters because email apps and spam filters open links on their own.
+//
+// Not linked from anywhere on the site, and hidden from search engines.
+const API = 'https://api.pickuphq.app/functions/v1/moderate';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Moderation — Pick-Up</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #121212;
+        color: #F4F4F5;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      .card {
+        width: min(420px, calc(100% - 32px));
+        background: #1B1B1D;
+        border: 1px solid #2E2E32;
+        border-radius: 16px;
+        padding: 24px;
+      }
+      h1 { font-size: 18px; margin: 0 0 16px; }
+      p { margin: 0 0 16px; line-height: 1.5; }
+      .muted { color: #A0A0A8; }
+      dl { margin: 0 0 20px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+      dt { color: #A0A0A8; }
+      dd { margin: 0; overflow-wrap: anywhere; }
+      button {
+        width: 100%;
+        padding: 14px;
+        border: 0;
+        border-radius: 10px;
+        font: 600 16px system-ui, sans-serif;
+        background: #8F9BFF;
+        color: #12142B;
+        cursor: pointer;
+      }
+      button:hover { background: #6F7CF0; }
+      button.danger { background: #FF453A; color: #FFFFFF; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .ok { color: #8F9BFF; }
+      .warn { color: #FF8A80; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Pick-Up moderation</h1>
+      <p id="message" class="muted">Checking the link…</p>
+      <dl id="details" hidden>
+        <dt>Action</dt><dd id="d-action"></dd>
+        <dt>Player</dt><dd id="d-player"></dd>
+        <dt>Reason</dt><dd id="d-reason"></dd>
+      </dl>
+      <button id="confirm" type="button" hidden>Confirm</button>
+    </main>
+
+    <script is:inline define:vars={{ API }}>
+      const params = new URLSearchParams(location.search);
+      const link = {
+        k: params.get('k'),
+        id: params.get('id'),
+        a: params.get('a'),
+        exp: params.get('exp'),
+        sig: params.get('sig'),
+      };
+
+      const LABELS = {
+        mute24: 'Mute for 24 hours',
+        mute7d: 'Mute for 7 days',
+        ban: 'Ban (chat muted permanently)',
+        dismiss: 'Dismiss the report',
+      };
+      const DONE = {
+        mute24: 'Done. The player is muted for 24 hours.',
+        mute7d: 'Done. The player is muted for 7 days.',
+        ban: 'Done. The player is banned from chat.',
+        dismiss: 'Done. The report is dismissed.',
+      };
+
+      const message = document.getElementById('message');
+      const details = document.getElementById('details');
+      const confirmButton = document.getElementById('confirm');
+
+      function show(text, kind) {
+        message.textContent = text;
+        message.className = kind;
+      }
+
+      async function call(preview) {
+        let data = { status: 'error' };
+        try {
+          const res = await fetch(API, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ ...link, preview }),
+          });
+          data = await res.json();
+        } catch (_) {
+          data = { status: 'error' };
+        }
+        return data;
+      }
+
+      function describe(data) {
+        let text = 'Something went wrong. Try again, or check the moderate function\u2019s logs in Supabase.';
+        if (data.status === 'invalid') {
+          text = 'This link isn\u2019t valid.';
+        } else if (data.status === 'expired') {
+          text = 'This link has expired. Handle the report in Supabase \u2192 Table Editor \u2192 reports.';
+        } else if (data.status === 'missing') {
+          text = 'This report no longer exists.';
+        } else if (data.status === 'gone') {
+          text = 'This player deleted their data, so there\u2019s nobody to mute. Use Dismiss to close the report.';
+        } else if (data.status === 'handled') {
+          const when = data.at ? new Date(data.at).toLocaleString() : '';
+          text = `Already handled: ${LABELS[data.action] ?? data.action}${when ? ' on ' + when : ''}.`;
+        } else if (data.status === 'done') {
+          text = DONE[data.action] ?? 'Done.';
+        }
+        return text;
+      }
+
+      async function load() {
+        const data = await call(true);
+        if (data.status === 'ready') {
+          document.getElementById('d-action').textContent = LABELS[data.action] ?? data.action;
+          document.getElementById('d-player').textContent = data.nickname ?? 'Anonymous';
+          document.getElementById('d-reason').textContent = data.reason ?? '(none)';
+          details.hidden = false;
+          confirmButton.textContent = `Confirm: ${LABELS[data.action] ?? data.action}`;
+          confirmButton.classList.toggle('danger', data.action === 'ban');
+          confirmButton.hidden = false;
+          show('Check the details, then confirm. Nothing has changed yet.', 'muted');
+        } else {
+          show(describe(data), data.status === 'handled' ? 'muted' : 'warn');
+        }
+      }
+
+      confirmButton.addEventListener('click', async () => {
+        confirmButton.disabled = true;
+        show('Working…', 'muted');
+        const data = await call(false);
+        confirmButton.hidden = data.status === 'done';
+        confirmButton.disabled = data.status === 'done';
+        show(describe(data), data.status === 'done' ? 'ok' : 'warn');
+      });
+
+      load();
+    </script>
+  </body>
+</html>
