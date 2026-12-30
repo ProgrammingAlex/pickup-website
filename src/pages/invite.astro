@@ -1,0 +1,143 @@
+---
+// pickuphq.app/g/<code> — what an invite link shows on a phone without
+// Pick-Up, or on a computer. (With the app installed, the link opens the app.)
+//
+// public/_redirects serves this page for every /g/ address. It reads the code
+// from the address and asks the database for that game. Nothing is stored.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StoreLinks from '../components/StoreLinks.astro';
+
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+const supabaseKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+---
+<BaseLayout
+  title="You're invited to a game — Pick-Up"
+  description="Someone invited you to a pickup game. See when and where, then join on Pick-Up."
+  noindex
+>
+  <section class="section">
+    <div class="container invite">
+      <p class="eyebrow">You're invited</p>
+      <h1 id="title">Loading the game…</h1>
+
+      <div id="game" class="game" hidden>
+        <p id="when" class="when"></p>
+        <p id="where" class="where"></p>
+        <p id="going" class="going" hidden></p>
+        <p id="moved" class="moved" hidden></p>
+        <a id="map" class="map" target="_blank" rel="noopener">See it on the map</a>
+      </div>
+
+      <p id="note" class="lead">Get Pick-Up to join. It's free and there's no account.</p>
+      <StoreLinks variant="centered" qr />
+      <p id="after" class="after" hidden>
+        Once it's installed, tap the invite link again and it opens right on
+        this game.
+      </p>
+    </div>
+  </section>
+
+  <script is:inline define:vars={{ sbUrl: supabaseUrl, sbKey: supabaseKey }}>
+    (function () {
+      var el = function (id) { return document.getElementById(id); };
+      var cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+      // '2026-12-27' + '18:00' -> 'Sunday, December 27 at 6:00 PM'. Built from
+      // the parts so the visitor's own time zone can't shift it.
+      var whenText = function (date, time) {
+        var d = date.split('-').map(Number);
+        var t = time.split(':').map(Number);
+        var day = new Date(d[0], d[1] - 1, d[2]).toLocaleDateString('en-CA', {
+          weekday: 'long', month: 'long', day: 'numeric'
+        });
+        var hour = t[0] % 12 === 0 ? 12 : t[0] % 12;
+        return day + ' at ' + hour + ':' + String(t[1]).padStart(2, '0') +
+          (t[0] < 12 ? ' AM' : ' PM');
+      };
+
+      var showGame = function (g) {
+        el('title').textContent = cap(g.sport) + ' game';
+        el('when').textContent = whenText(g.game_date, g.slot_time);
+        el('where').textContent = g.court_name;
+        el('map').href = 'https://www.google.com/maps/search/?api=1&query=' +
+          Number(g.lat) + ',' + Number(g.lng);
+        if (g.join_count > 0) {
+          el('going').textContent = g.join_count === 1
+            ? '1 person going' : g.join_count + ' people going';
+          el('going').hidden = false;
+        }
+        if (g.moved_to) {
+          el('moved').textContent = 'This game moved to ' + g.moved_to +
+            '. Open it in Pick-Up to follow the group.';
+          el('moved').hidden = false;
+        }
+        el('game').hidden = false;
+        el('after').hidden = false;
+      };
+
+      var showProblem = function (title, note) {
+        el('title').textContent = title;
+        el('note').textContent = note;
+      };
+
+      var code = (location.pathname.match(/^\/g\/([a-z0-9]{6,20})\/?$/i) || [])[1];
+      var otherGames = 'Get Pick-Up to find other games near you. It\'s free and there\'s no account.';
+
+      if (!code) {
+        showProblem('This invite link isn\'t complete.', otherGames);
+        return;
+      }
+
+      fetch(sbUrl + '/rest/v1/rpc/game_invite', {
+        method: 'POST',
+        headers: { 'apikey': sbKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_code: code })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('status ' + res.status);
+        return res.json();
+      }).then(function (g) {
+        if (g.status === 'ok') showGame(g);
+        else if (g.status === 'over') showProblem('This game has finished.', otherGames);
+        else showProblem('This invite no longer works.', otherGames);
+      }).catch(function () {
+        showProblem('We couldn\'t load this game.',
+          'Check your connection and refresh the page, or open the link in Pick-Up.');
+      });
+    })();
+  </script>
+</BaseLayout>
+
+<style>
+  .invite {
+    max-width: 640px;
+    text-align: center;
+  }
+  .invite h1 {
+    font-size: clamp(2.2rem, 6vw, 3.4rem);
+    margin-block: var(--space-xs) var(--space-sm);
+  }
+  .invite .lead { margin-inline: auto; }
+  .game {
+    background: #1B1B1D;
+    border: 1px solid #2E2E32;
+    border-radius: 16px;
+    padding: 20px;
+    margin: 0 auto 24px;
+    max-width: 420px;
+  }
+  .game[hidden], .going[hidden], .moved[hidden], .after[hidden] { display: none; }
+  .game p { margin: 0 0 8px; }
+  .when { font-size: 1.2rem; font-weight: 600; color: #F4F4F5; }
+  .where { color: #A0A0A8; overflow-wrap: anywhere; }
+  .going {
+    display: inline-block;
+    background: #FFC857;
+    color: #12142B;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-weight: 700;
+  }
+  .moved { color: #FF8A80; }
+  .map { display: block; margin-top: 8px; color: #8F9BFF; }
+  .after { color: #A0A0A8; margin: 24px auto 0; max-width: 420px; }
+</style>

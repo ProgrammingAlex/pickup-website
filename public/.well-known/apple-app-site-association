@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["UQR3HGCK48.ca.pickupsports.app"],
+        "components": [{ "/": "/g/*" }]
+      }
+    ]
+  }
+}
