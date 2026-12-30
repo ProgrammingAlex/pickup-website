@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ca.pickupsports.app",
+      "sha256_cert_fingerprints": [
+        "BF:D6:75:76:95:87:48:EA:E8:A4:5C:7B:3D:4A:5F:4C:B5:CD:98:F5:4D:4C:5B:1B:77:64:35:AA:AC:BE:17:F5"
+      ]
+    }
+  }
+]
